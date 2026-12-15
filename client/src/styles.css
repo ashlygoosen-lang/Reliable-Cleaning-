@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@source "../../shared";
+
+@theme {
+  --color-navy: #08291d;
+  --color-jade: #00A86B;
+  --color-jade-light: #84e4bb;
+  --color-jade-hover: #2dc68c;
+  --color-jade-deep: #005f3f;
+  --color-jade-ink: #052319;
+  --color-jade-line: #c6ddd1;
+  --color-jade-field: #658779;
+  --color-jade-mist: #e1f4eb;
+  --color-sage: #e6f5ee;
+  --color-paper: #f4faf7;
+  --color-muted: #405b50;
+  --font-sans: 'DM Sans', sans-serif;
+  --font-display: 'Manrope', sans-serif;
+  --ease-refined: cubic-bezier(.2, .75, .25, 1);
+  --animate-arrive: arrive .65s var(--ease-refined) both;
+  --animate-panel-in: panel-in .32s var(--ease-refined) both;
+  --animate-hero-image: hero-image 1.65s var(--ease-refined) both;
+  --animate-headline-in: headline-in .85s var(--ease-refined) both;
+  @keyframes arrive {
+    from { opacity: .6; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes panel-in {
+    from { opacity: 0; transform: translateY(-7px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes hero-image {
+    from { transform: scale(1.07); }
+    to { transform: scale(1); }
+  }
+  @keyframes headline-in {
+    from { transform: translateY(70%); opacity: .55; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+
+@utility jade-action {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-jade px-4 py-2 text-center text-sm font-bold text-jade-ink transition-colors hover:bg-jade-hover;
+}
+
+@utility jade-outline {
+  @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-jade-field bg-white px-4 py-2 text-center text-sm font-bold text-navy transition-colors hover:bg-sage;
+}
+
+@utility reveal-on-view {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 65%;
+    }
+  }
+}
+
+@layer base {
+  body { color: var(--color-navy); }
+  button:not(:disabled) { cursor: pointer; }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
