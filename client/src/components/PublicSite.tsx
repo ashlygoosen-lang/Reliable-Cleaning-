@@ -1,8 +1,9 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useMotion } from '../lib/motion'
 import { sendEnquiry, type FieldErrors } from '../lib/api'
 import { company } from '@shared/business.js'
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { CSSProperties, FormEvent, ReactNode } from 'react'
 
 const services = [
   { id: 'window', title: 'Window Cleaning', icon: 'window', description: 'Crystal-clear windows for homes, offices and high-rise buildings.', lead: 'From residential windows to modern glass towers, we clean windows across Cape Town for a clearer view and a better first impression.', scope: ['Residential windows', 'Commercial windows', 'Office building windows', 'High-rise and tall-building window cleaning'], alt: 'Window cleaner in a yellow helmet on a glass high-rise' },
@@ -33,7 +34,7 @@ export function Icon({ name, size = 20 }: { name: keyof typeof strokes; size?: n
 }
 export const wrap = 'mx-auto w-full max-w-[1312px] px-6 sm:px-9 lg:px-12'
 export const button = 'inline-flex min-h-12 items-center justify-center gap-3 rounded-lg px-5 py-2.5 text-center text-sm font-bold transition-[background-color,color,translate,box-shadow] duration-300 ease-refined motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 sm:px-6'
-export const gold = `${button} bg-jade text-jade-ink hover:bg-jade-hover`
+export const gold = `${button} sheen bg-jade text-jade-ink hover:bg-jade-hover`
 export const navy = `${button} bg-navy text-white hover:bg-jade-deep`
 const outline = `${button} border border-white/65 text-white hover:bg-white hover:text-navy`
 export const h2 = 'font-display text-[33px] leading-[1.13] font-extrabold tracking-[-.045em] sm:text-[43px]'
@@ -66,7 +67,7 @@ export function Header({ url: path }: { url: string }) {
     return () => document.removeEventListener('pointerdown', close)
   }, [])
   useEffect(() => { setMenu(false); setDropdown(false) }, [path])
-  return <header className="sticky top-0 z-40 bg-white/95 shadow-[0_1px_0_#08291d14] backdrop-blur-xl">
+  return <header className="site-header sticky top-0 z-40 bg-white/95 shadow-[0_1px_0_#08291d14] backdrop-blur-xl">
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
     <div className="bg-navy text-white"><div className={`${wrap} flex min-h-9 items-center justify-between gap-2 text-sm`}>
       <span className="inline-flex items-center gap-2"><span className="text-jade-light"><Icon name="pin" size={15} /></span>Cape Town, Western Cape</span>
@@ -77,7 +78,7 @@ export function Header({ url: path }: { url: string }) {
       <nav aria-label="Main navigation" className="hidden items-center gap-8 lg:flex">
         {nav.map(([href, label]) => {
           const active = path === href || (href === '/services' && path.startsWith('/services/'))
-          const link = <Link to={href} onClick={() => setDropdown(false)} aria-current={path === href ? 'page' : undefined} className={`relative inline-flex min-h-11 items-center text-sm font-bold hover:text-jade-deep ${active ? 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-jade' : 'text-muted'}`}>{label}</Link>
+          const link = <Link to={href} onClick={() => setDropdown(false)} aria-current={path === href ? 'page' : undefined} data-active={active} className={`nav-link relative inline-flex min-h-11 items-center text-sm font-bold transition-colors duration-300 hover:text-jade-deep ${active ? '' : 'text-muted'}`}>{label}</Link>
           return href === '/services' ? <div key={href} ref={group} className="relative flex items-center" onKeyDown={(e) => { if (e.key === 'Escape') { setDropdown(false); trigger.current?.focus() } }}>
             {link}<button ref={trigger} type="button" className="grid size-11 place-items-center [&[aria-expanded=true]>svg]:rotate-180 [&>svg]:transition-transform" aria-label="Service pages" aria-expanded={dropdown} aria-controls="service-links" onClick={() => setDropdown(!dropdown)}><Icon name="chevron" size={15}/></button>
             <div id="service-links" hidden={!dropdown} className="absolute top-full left-0 w-56 animate-panel-in rounded-xl border border-sage bg-white p-2 shadow-lg">{services.map((service) => <Link key={service.id} to={servicePath(service)} onClick={() => setDropdown(false)} aria-current={path === servicePath(service) ? 'page' : undefined} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-bold transition-colors hover:bg-sage">{service.title}</Link>)}</div>
@@ -102,11 +103,11 @@ function Photo({ src, alt, className = '', eager = false }: { src: string; alt: 
     : <img decoding="async" width={src === 'high-rise' ? 1536 : 768} height={src === 'high-rise' ? 864 : 512} src={`/images/${src}.webp`} alt={alt} className={`${className} object-cover`} onError={() => setFailed(true)} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} />
 }
 export function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
-  return <div className={`inline-flex max-w-full items-center gap-3 text-sm font-bold tracking-[.15em] uppercase ${light ? 'text-jade-light' : 'text-jade-deep'}`}><span aria-hidden="true" className="h-px w-6 shrink-0 bg-jade" />{children}</div>
+  return <div className={`inline-flex max-w-full items-center gap-3 text-sm font-bold tracking-[.15em] uppercase ${light ? 'text-jade-light' : 'text-jade-deep'}`}><span aria-hidden="true" className="eyebrow-rule h-px w-6 shrink-0 bg-jade" />{children}</div>
 }
 function Hero() {
   return <section aria-labelledby="home-heading" className="relative isolate flex items-center overflow-hidden bg-navy text-white lg:min-h-[640px]">
-    <Photo src="high-rise" alt="Two professionals cleaning the glass exterior of a high-rise above Cape Town" eager className="absolute inset-0 -z-20 h-full w-full animate-hero-image object-[74%_center] lg:object-[center_22%]" />
+    <div data-parallax="0.12" className="absolute inset-x-0 -top-[6%] -bottom-[6%] -z-20"><Photo src="high-rise" alt="Two professionals cleaning the glass exterior of a high-rise above Cape Town" eager className="h-full w-full animate-hero-image object-[74%_center] lg:object-[center_22%]" /><div aria-hidden="true" className="glass-glint" /></div>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,#061e16f7_0%,#08291de8_24%,#0b2d20a6_53%,#0b2d2012_84%),linear-gradient(0deg,#061e16c4,transparent_46%)] max-md:bg-[linear-gradient(90deg,#061e16f7,#08291dd9_75%,#08291d78),linear-gradient(0deg,#061e16a8,transparent_42%)]" />
     <div className={`${wrap} pt-16 pb-8 sm:pt-20 lg:pt-23 lg:pb-9`}>
       <div className="animate-arrive"><Eyebrow light>Your space, our responsibility.</Eyebrow></div>
@@ -131,39 +132,39 @@ const benefits = [
 ] as const
 function Benefits() {
   return <section aria-label="Service highlights" className="border-b border-jade-line bg-sage"><div className={`${wrap} grid divide-y divide-jade-line sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:py-4`}>
-    {benefits.map(([icon, title, detail]) => <div key={title} className="flex items-center gap-4 py-3.5 sm:justify-center sm:px-3 sm:py-1">
+    {benefits.map(([icon, title, detail], index) => <div key={title} data-reveal style={{ '--i': index } as CSSProperties} className="flex items-center gap-4 py-3.5 sm:justify-center sm:px-3 sm:py-1">
       <span className="grid size-11 shrink-0 place-items-center rounded-full border border-jade-line bg-white/70"><Icon name={icon} size={22} /></span><div><p className="font-display text-sm font-extrabold lg:text-base">{title}</p><p className="mt-0.5 text-sm text-muted">{detail}</p></div>
     </div>)}
   </div></section>
 }
 function ServiceCard({ service, number }: { service: Service; number: number }) {
-  return <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-jade-line bg-white shadow-[0_6px_24px_#08291d09] transition-[box-shadow,translate] duration-400 ease-refined hover:shadow-[0_16px_32px_#08291d1c] motion-safe:hover:-translate-y-1 motion-safe:focus-within:-translate-y-1">
+  return <article data-tilt className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-jade-line bg-white shadow-[0_6px_24px_#08291d09] hover:shadow-[0_22px_44px_-12px_#08291d33] focus-within:shadow-[0_22px_44px_-12px_#08291d33]">
     <Link to={servicePath(service)} aria-label={`Explore ${service.title}`} className="relative block h-[177px] overflow-hidden focus-visible:-outline-offset-4 sm:h-[188px]">
-      <Photo src={service.id} alt={service.alt} className="h-full w-full transition-transform duration-700 ease-refined motion-safe:group-hover:scale-105 motion-safe:group-focus-within:scale-105" />
+      <Photo src={service.id} alt={service.alt} className="h-full w-full transition-transform duration-[1.2s] ease-expo motion-safe:group-hover:scale-[1.07] motion-safe:group-focus-within:scale-[1.07]" />
       {service.id === 'window' && <span className="absolute top-3 left-3 rounded-sm bg-jade px-2.5 py-1 text-xs font-bold tracking-wide text-jade-ink uppercase">High-rise cleaning</span>}
     </Link>
     <div className="flex flex-1 flex-col px-5 pt-5 pb-3"><div className="mb-3 flex items-center justify-between"><span className="grid size-10 place-items-center rounded-lg bg-sage"><Icon name={service.icon} size={21} /></span><span aria-hidden="true" className="text-sm font-bold tracking-widest text-jade-deep">{String(number).padStart(2, '0')}</span></div>
       <h3 className="font-display text-[21px] font-extrabold tracking-tight">{service.title}</h3><p className="mt-1.5 mb-2 text-sm leading-relaxed text-muted">{service.description}</p>
-      <Link to={servicePath(service)} aria-label={`Learn more about ${service.title}`} className="mt-auto inline-flex min-h-11 w-fit items-center gap-2 text-sm font-bold text-jade-deep hover:underline">Learn more <Icon name="arrow" size={16} /></Link>
+      <Link to={servicePath(service)} aria-label={`Learn more about ${service.title}`} className="mt-auto inline-flex min-h-11 w-fit items-center gap-2 text-sm font-bold text-jade-deep hover:underline">Learn more <span className="transition-transform duration-500 ease-expo motion-safe:group-hover:translate-x-1.5"><Icon name="arrow" size={16} /></span></Link>
     </div>
   </article>
 }
 function ServiceGrid({ home = false }: { home?: boolean }) {
   return <section aria-labelledby="services-heading" className="bg-white py-13 sm:py-16"><div className={wrap}>
-    {home ? <div className="reveal-on-view mb-8 grid gap-3 sm:mb-10 md:grid-cols-[1.45fr_1fr] md:items-end md:gap-10"><div><Eyebrow>Our Services</Eyebrow><h2 id="services-heading" className={`${h2} mt-3 max-w-xl text-balance`}>Professional cleaning<br className="hidden lg:block" /> for every space.</h2></div><p className="max-w-sm text-base leading-relaxed text-muted md:pb-1">From family homes to high-rise buildings, find the right cleaning service for your property.</p></div>
+    {home ? <div data-reveal className="mb-8 grid gap-3 sm:mb-10 md:grid-cols-[1.45fr_1fr] md:items-end md:gap-10"><div><Eyebrow>Our Services</Eyebrow><h2 id="services-heading" className={`${h2} mt-3 max-w-xl text-balance`}>Professional cleaning<br className="hidden lg:block" /> for every space.</h2></div><p className="max-w-sm text-base leading-relaxed text-muted md:pb-1">From family homes to high-rise buildings, find the right cleaning service for your property.</p></div>
       : <h2 id="services-heading" className={`${h2} mb-7`}>Find your cleaning service.</h2>}
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{services.map((service, index) => <div className={`reveal-on-view grid ${['', 'lg:[animation-range:entry_9%_entry_69%]', 'lg:[animation-range:entry_13%_entry_73%]', 'lg:[animation-range:entry_17%_entry_77%]'][index]}`} key={service.id}><ServiceCard service={service} number={index + 1} /></div>)}</div>
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{services.map((service, index) => <div data-reveal style={{ '--i': index } as CSSProperties} className="grid" key={service.id}><ServiceCard service={service} number={index + 1} /></div>)}</div>
   </div></section>
 }
 function QuoteBand({ service }: { service?: Service }) {
   return <section className="bg-sage py-12 sm:py-14"><div className={`${wrap} flex flex-col items-start justify-between gap-6 md:flex-row md:items-center`}>
-    <div><Eyebrow>Let’s talk cleaning</Eyebrow><h2 className={`${h2} mt-3`}>Ready for a cleaner space?</h2><p className="mt-3 max-w-lg leading-relaxed text-muted">Tell us what needs cleaning, where it’s located and how often you need us.</p></div><Quote service={service} dark />
+    <div data-reveal><Eyebrow>Let’s talk cleaning</Eyebrow><h2 className={`${h2} mt-3`}>Ready for a cleaner space?</h2><p className="mt-3 max-w-lg leading-relaxed text-muted">Tell us what needs cleaning, where it’s located and how often you need us.</p></div><div data-reveal style={{ '--i': 2 } as CSSProperties}><Quote service={service} dark /></div>
   </div></section>
 }
 function HomePage() {
   return <><Hero /><Benefits /><ServiceGrid home /><section className="bg-navy py-13 text-white sm:py-20"><div className={`${wrap} grid items-center gap-8 md:grid-cols-2 lg:gap-16`}>
-    <div className="reveal-on-view overflow-hidden rounded-2xl ring-1 ring-white/25"><Photo src="window" alt={services[0].alt} className="aspect-[16/10] w-full" /></div>
-    <div className="reveal-on-view"><Eyebrow light>Beyond ground level</Eyebrow><h2 className={`${h2} mt-3 text-balance`}>High-rise window cleaning in Cape Town.</h2><p className="mt-4 max-w-lg leading-relaxed text-jade-mist">From office blocks to tall commercial buildings, we help keep glass façades clear and presentable. Tell us about your building so we can discuss your window cleaning needs.</p><Link to={servicePath(services[0])} className={`${outline} mt-6`}>Explore Window Cleaning <Icon name="arrow" size={18} /></Link></div>
+    <div data-reveal="mask" className="overflow-hidden rounded-2xl ring-1 ring-white/25"><Photo src="window" alt={services[0].alt} className="aspect-[16/10] w-full" /></div>
+    <div data-reveal style={{ '--i': 2 } as CSSProperties}><Eyebrow light>Beyond ground level</Eyebrow><h2 className={`${h2} mt-3 text-balance`}>High-rise window cleaning in Cape Town.</h2><p className="mt-4 max-w-lg leading-relaxed text-jade-mist">From office blocks to tall commercial buildings, we help keep glass façades clear and presentable. Tell us about your building so we can discuss your window cleaning needs.</p><Link to={servicePath(services[0])} className={`${outline} mt-6`}>Explore Window Cleaning <Icon name="arrow" size={18} /></Link></div>
   </div></section><QuoteBand /></>
 }
 export function Intro({ label, title, description }: { label: string; title: string; description: string }) {
@@ -173,16 +174,16 @@ const { registered, registration } = company
 function AboutPage() {
   return <><Intro label="About Us" title="Your space, our responsibility." description="RELIABLE CLEANING provides professional cleaning for homes, offices and commercial properties in Cape Town." />
     <section className="py-13 sm:py-17"><div className={`${wrap} grid items-center gap-8 md:grid-cols-2 lg:gap-16`}>
-      <div><Eyebrow>Who we are</Eyebrow><h2 className={`${h2} mt-3`}>Cleaning for the way you use your space.</h2><p className="mt-4 leading-relaxed text-muted">A family home, a busy office and a glass high-rise all need a different approach. We start by understanding your property, the areas that need attention and the schedule that works for you.</p><p className="mt-3 leading-relaxed text-muted">RELIABLE CLEANING is the trading name of {registered}, registration number {registration}.</p><Link to="/services" className={`${navy} mt-6`}>Explore Our Services <Icon name="arrow" size={18} /></Link></div>
-      <Photo src="office" alt={services[1].alt} className="aspect-[16/10] w-full rounded-lg" />
+      <div data-reveal><Eyebrow>Who we are</Eyebrow><h2 className={`${h2} mt-3`}>Cleaning for the way you use your space.</h2><p className="mt-4 leading-relaxed text-muted">A family home, a busy office and a glass high-rise all need a different approach. We start by understanding your property, the areas that need attention and the schedule that works for you.</p><p className="mt-3 leading-relaxed text-muted">RELIABLE CLEANING is the trading name of {registered}, registration number {registration}.</p><Link to="/services" className={`${navy} mt-6`}>Explore Our Services <Icon name="arrow" size={18} /></Link></div>
+      <div data-reveal="mask" style={{ '--i': 1 } as CSSProperties} className="overflow-hidden rounded-lg"><Photo src="office" alt={services[1].alt} className="aspect-[16/10] w-full" /></div>
     </div></section><Benefits /><QuoteBand /></>
 }
 function ServicePage({ service }: { service: Service }) {
   return <><section className="bg-navy text-white"><div className={`${wrap} grid items-center gap-7 py-10 sm:py-14 md:grid-cols-2 lg:gap-12`}>
     <div className="animate-arrive"><div><Link to="/services" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-jade-light hover:underline"><span className="rotate-180"><Icon name="arrow" size={16} /></span>All services</Link></div>
       <Eyebrow light>{service.id === 'window' ? 'Residential, commercial & high-rise' : 'Cleaning services in Cape Town'}</Eyebrow><h1 className="mt-3 font-display text-[clamp(2.4rem,5.5vw,4.35rem)] leading-[1.05] font-extrabold tracking-[-.048em]">{service.title}</h1><p className="mt-4 max-w-lg leading-relaxed text-jade-mist sm:text-lg">{service.lead}</p><Quote service={service} className="mt-6" />
-    </div><Photo src={service.id === 'window' ? 'high-rise' : service.id} alt={service.id === 'window' ? 'Rope-access cleaning team on a high-rise in Cape Town' : service.alt} eager className="aspect-[16/10] w-full rounded-lg" />
-  </div></section><section className="py-13 sm:py-16"><div className={wrap}><Eyebrow>Service scope</Eyebrow><h2 className={`${h2} mt-3`}>What we clean</h2><ul className="mt-6 grid max-w-4xl gap-3 sm:grid-cols-2">{service.scope.map((item) => <li key={item} className="flex min-h-15 items-center gap-3 rounded-md bg-paper p-4 font-semibold"><span className="text-jade-deep"><Icon name="check" /></span>{item}</li>)}</ul></div></section><QuoteBand service={service} /></>
+    </div><div data-reveal="mask" style={{ '--i': 2 } as CSSProperties} className="overflow-hidden rounded-lg"><Photo src={service.id === 'window' ? 'high-rise' : service.id} alt={service.id === 'window' ? 'Rope-access cleaning team on a high-rise in Cape Town' : service.alt} eager className="aspect-[16/10] w-full" /></div>
+  </div></section><section className="py-13 sm:py-16"><div className={wrap}><Eyebrow>Service scope</Eyebrow><h2 className={`${h2} mt-3`}>What we clean</h2><ul className="mt-6 grid max-w-4xl gap-3 sm:grid-cols-2">{service.scope.map((item, index) => <li key={item} data-reveal style={{ '--i': index } as CSSProperties} className="flex min-h-15 items-center gap-3 rounded-md bg-paper p-4 font-semibold"><span className="text-jade-deep"><Icon name="check" /></span>{item}</li>)}</ul></div></section><QuoteBand service={service} /></>
 }
 const contacts = [['pin', 'Location', 'Cape Town, Western Cape, South Africa'], ['phone', 'Telephone', 'To be provided'], ['mail', 'Email', 'To be provided'], ['whatsapp', 'WhatsApp', 'To be provided']] as const
 const fields = [
@@ -254,15 +255,15 @@ export function Footer() {
   const lists = [['Company', nav], ['Services', services.map((service) => [servicePath(service), service.title])]] as const
   return <footer className="bg-jade pt-11 pb-5 text-jade-ink"><div className={wrap}>
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1.5fr_.7fr_1fr_1.2fr]">
-      <div><Brand /><p className="mt-3 text-sm font-bold tracking-wide text-jade-ink uppercase">Your space, our responsibility.</p><div className="mt-2 flex flex-wrap gap-x-4"><Link to="/workspace" className="inline-flex min-h-11 items-center text-sm text-jade-ink hover:underline">Staff workspace</Link><Link to="/workspace/demo" className="inline-flex min-h-11 items-center text-sm font-bold text-jade-ink hover:underline">Dashboard demo <span aria-hidden="true" className="ml-1">↗</span></Link></div><p className="mt-3 max-w-xs text-sm leading-relaxed text-jade-ink">Professional cleaning for homes, offices and commercial properties in Cape Town.</p></div>
-      {lists.map(([title, links]) => <div key={title}><h2 className="font-display text-base font-extrabold">{title}</h2><ul className="mt-2">{links.map(([href, label]) => <li key={href}><Link to={href} className="inline-flex min-h-11 items-center text-sm text-jade-ink hover:text-jade-ink hover:underline">{label}</Link></li>)}</ul></div>)}
-      <div><h2 className="font-display text-base font-extrabold">Contact</h2><ul className="mt-4 space-y-3">{contacts.map(([icon, label, value]) => <li key={label} className="flex items-start gap-2 text-sm text-jade-ink"><span className="text-jade-ink"><Icon name={icon} size={17} /></span>{label === 'Location' ? value : `${label}: ${value}`}</li>)}</ul></div>
+      <div data-reveal><Brand /><p className="mt-3 text-sm font-bold tracking-wide text-jade-ink uppercase">Your space, our responsibility.</p><div className="mt-2 flex flex-wrap gap-x-4"><Link to="/workspace" className="inline-flex min-h-11 items-center text-sm text-jade-ink hover:underline">Staff workspace</Link><Link to="/workspace/demo" className="inline-flex min-h-11 items-center text-sm font-bold text-jade-ink hover:underline">Dashboard demo <span aria-hidden="true" className="ml-1">↗</span></Link></div><p className="mt-3 max-w-xs text-sm leading-relaxed text-jade-ink">Professional cleaning for homes, offices and commercial properties in Cape Town.</p></div>
+      {lists.map(([title, links], index) => <div key={title} data-reveal style={{ '--i': index + 1 } as CSSProperties}><h2 className="font-display text-base font-extrabold">{title}</h2><ul className="mt-2">{links.map(([href, label]) => <li key={href}><Link to={href} className="inline-flex min-h-11 items-center text-sm text-jade-ink hover:text-jade-ink hover:underline">{label}</Link></li>)}</ul></div>)}
+      <div data-reveal style={{ '--i': 3 } as CSSProperties}><h2 className="font-display text-base font-extrabold">Contact</h2><ul className="mt-4 space-y-3">{contacts.map(([icon, label, value]) => <li key={label} className="flex items-start gap-2 text-sm text-jade-ink"><span className="text-jade-ink"><Icon name={icon} size={17} /></span>{label === 'Location' ? value : `${label}: ${value}`}</li>)}</ul></div>
     </div><div className="mt-7 flex flex-col gap-2 border-t border-jade-ink/40 pt-5 pr-13 text-sm text-jade-ink xl:flex-row xl:justify-between"><p>© {new Date().getFullYear()} Reliable Cleaning.</p><p>{registered} <span className="hidden sm:inline">·</span> <span className="block sm:inline">Reg. No. {registration}</span></p></div>
   </div></footer>
 }
 export function WhatsApp() {
   const dialog = useRef<HTMLDialogElement>(null)
-  return <><button type="button" aria-label="WhatsApp contact availability" title="WhatsApp contact availability" onClick={() => dialog.current?.showModal()} className="fixed right-4 bottom-4 z-30 grid size-13 place-items-center rounded-full border border-white/70 bg-jade text-jade-ink shadow-lg hover:bg-jade-hover sm:right-6 sm:bottom-6"><Icon name="whatsapp" size={25} /></button>
+  return <><button type="button" aria-label="WhatsApp contact availability" title="WhatsApp contact availability" onClick={() => dialog.current?.showModal()} className="ping-soft fixed right-4 bottom-4 z-30 grid size-13 place-items-center rounded-full border border-white/70 bg-jade text-jade-ink shadow-lg hover:bg-jade-hover sm:right-6 sm:bottom-6"><Icon name="whatsapp" size={25} /></button>
     <dialog ref={dialog} aria-labelledby="whatsapp-title" onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close() }} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-lg bg-white text-navy shadow-2xl backdrop:bg-navy/65">
       <div className="p-6"><div className="flex items-center justify-between gap-3"><h2 id="whatsapp-title" className="font-display text-2xl font-extrabold">WhatsApp</h2><button autoFocus type="button" aria-label="Close WhatsApp information" className="grid size-11 place-items-center rounded border border-sage" onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>
         <p className="mt-3 mb-6 leading-relaxed text-muted">A WhatsApp number is still to be provided. In the meantime, you can explore the quote enquiry form.</p><Link to="/contact" className={navy} onClick={() => dialog.current?.close()}>Open Enquiry Form <Icon name="arrow" size={18} /></Link>
@@ -272,7 +273,8 @@ export function WhatsApp() {
 export default function PublicSite() {
   const path = useLocation().pathname.replace(/(.)\/+$/, '$1')
   const service = services.find((item) => servicePath(item) === path)
-  return <><Header url={path} /><main id="main" tabIndex={-1} className="scroll-mt-[118px] outline-none text-navy">
+  useMotion(path)
+  return <><div aria-hidden="true" className="scroll-progress" /><Header url={path} /><main key={path} id="main" tabIndex={-1} className="page-in scroll-mt-[118px] outline-none text-navy">
       {path === '/' ? <HomePage /> : path === '/about' ? <AboutPage /> : path === '/services' ? <><Intro label="Our Services" title="Professional cleaning for every space." description="Explore window, office, home and general cleaning services for residential and commercial properties across Cape Town." /><ServiceGrid /><QuoteBand /></> : path === '/contact' ? <ContactPage /> : service ? <ServicePage service={service} /> : <><Intro label="404" title="Page not found." description="The page you’re looking for may have moved." /><div className={`${wrap} py-10`}><Link to="/" className={navy}>Return Home <Icon name="arrow" size={18} /></Link></div></>}
     </main><Footer /><WhatsApp /></>
 }

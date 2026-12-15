@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { company, money, serviceLabel } from '@shared/business.js'
 import { Footer, Header, Icon, Eyebrow, WhatsApp, gold, navy, wrap } from '../components/PublicSite'
 import { request } from '../lib/api'
+import { useMotion } from '../lib/motion'
 
 type Line = { service: string; description: string; quantity: number; unitPriceCents: number }
 type PublicQuote = { reference: string; status: string; expiresAt: string; createdAt: string; customerName: string; customerCompany: string; lines: Line[]; discountBps: number; vatBps: number; subtotal: number; discountCents: number; vatCents: number; totalCents: number; terms: string; respondedAt: string; responseName: string }
@@ -27,7 +28,8 @@ export default function QuotePage() {
     setBusy(false)
     if (r.ok) { setQuote(r.quotation); setDecision(null) } else setFormError(r.message)
   }
-  return <><Header url={pathname} /><main id="main" tabIndex={-1} className="scroll-mt-[118px] bg-paper text-navy outline-none">
+  useMotion(pathname)
+  return <><div aria-hidden="true" className="scroll-progress" /><Header url={pathname} /><main id="main" tabIndex={-1} className="scroll-mt-[118px] bg-paper text-navy outline-none">
     <section className="bg-navy py-12 text-white sm:py-16 print:hidden"><div className={`${wrap} animate-arrive`}><Eyebrow light>Your quotation</Eyebrow>
       <h1 className="mt-3 font-display text-[clamp(2.2rem,5vw,3.8rem)] leading-[1.06] font-extrabold tracking-[-.048em]">{quote ? `Quotation ${quote.reference}` : error ? 'Quotation unavailable' : 'Loading your quotation…'}</h1>
       {quote && <p className="mt-3 text-lg text-jade-mist">Prepared for {quote.customerName}{quote.customerCompany ? `, ${quote.customerCompany}` : ''}</p>}</div></section>

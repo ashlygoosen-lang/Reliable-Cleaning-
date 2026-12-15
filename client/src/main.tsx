@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import PublicSite from './components/PublicSite'
 import './styles.css'
+import { bootMotion } from './lib/motion'
+
+bootMotion()
 
 const Workspace = lazy(() => import('./workspace/Workspace'))
 const DemoDashboard = lazy(() => import('./workspace/DemoDashboard'))

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Footer, Header, Icon, Intro, WhatsApp, gold, wrap } from '../components/PublicSite'
 import { request } from '../lib/api'
+import { useMotion } from '../lib/motion'
 
 const field = 'mt-2 min-h-11 w-full min-w-0 rounded border border-jade-field bg-white px-3 py-2 text-base text-navy'
 
@@ -23,7 +24,8 @@ export default function LoginPage() {
       if (r.ok) navigate(next, { replace: true }); else setMessage(r.message)
     } catch { setMessage('Could not reach the server. Check your connection and try again.') } finally { setBusy(false) }
   }
-  return <><Header url={pathname} /><main id="main" tabIndex={-1} className="scroll-mt-[118px] text-navy outline-none">
+  useMotion(pathname)
+  return <><div aria-hidden="true" className="scroll-progress" /><Header url={pathname} /><main id="main" tabIndex={-1} className="scroll-mt-[118px] text-navy outline-none">
     <Intro label="Staff login" title="Welcome back." description="Sign in to manage website enquiries, customer accounts and quotations." />
     <section className="bg-paper py-12 sm:py-16"><div className={`${wrap} grid items-start gap-7 lg:grid-cols-[minmax(0,560px)_1fr]`}>
       <div className="rounded-lg border border-jade-line bg-white p-5 sm:p-8">
