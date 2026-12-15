@@ -9,8 +9,11 @@ const production = process.env.NODE_ENV === 'production'
 
 const sign = (value) => createHmac('sha256', secret).update(value).digest('base64url')
 
-export function issueSession(res, staffId) {
-  const payload = Buffer.from(JSON.stringify({ sub: staffId, exp: Date.now() + MAX_AGE })).toString('base64url')
+// Ties a session to the current password: changing the password signs out other sessions.
+const passwordVersion = (hash) => createHmac('sha256', secret).update(String(hash)).digest('base64url').slice(0, 12)
+
+export function issueSession(res, staff) {
+  const payload = Buffer.from(JSON.stringify({ sub: staff.id, pv: passwordVersion(staff.password_hash), exp: Date.now() + MAX_AGE })).toString('base64url')
   res.cookie(COOKIE, `${payload}.${sign(payload)}`, { httpOnly: true, sameSite: 'lax', secure: production, maxAge: MAX_AGE, path: '/' })
 }
 export const clearSession = (res) => res.clearCookie(COOKIE, { path: '/' })
@@ -29,9 +32,11 @@ export function currentStaff(req) {
   const given = Buffer.from(signature)
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null
   try {
-    const { sub, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString())
+    const { sub, pv, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString())
     if (typeof exp !== 'number' || exp < Date.now()) return null
-    return db.prepare('SELECT id, email, name FROM staff WHERE id = ?').get(sub) ?? null
+    const row = db.prepare('SELECT id, email, name, role, active, password_hash FROM staff WHERE id = ?').get(sub)
+    if (!row || !row.active || pv !== passwordVersion(row.password_hash)) return null
+    return { id: row.id, email: row.email, name: row.name, role: row.role }
   } catch { return null }
 }
 
@@ -39,6 +44,11 @@ export function requireStaff(req, res, next) {
   const staff = currentStaff(req)
   if (!staff) return res.status(401).json({ ok: false, message: 'Staff sign-in is required.' })
   req.staff = staff
+  next()
+}
+
+export function requireOwner(req, res, next) {
+  if (req.staff?.role !== 'owner') return res.status(403).json({ ok: false, message: 'Only the account owner can manage the team.' })
   next()
 }
 

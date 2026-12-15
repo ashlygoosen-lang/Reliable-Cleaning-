@@ -25,17 +25,18 @@ const strokes = {
   close: <path d="m6 6 12 12M18 6 6 18"/>,
   check: <path d="m5 12 5 5L20 7"/>,
   phone: <path d="m8 3 2 5-2 2c1.1 2.6 3.4 4.9 6 6l2-2 5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2Z"/>,
+  lock: <><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></>,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></>,
 }
-function Icon({ name, size = 20 }: { name: keyof typeof strokes; size?: number }) {
+export function Icon({ name, size = 20 }: { name: keyof typeof strokes; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={size < 18 ? 1.85 : 1.6} strokeLinecap="round" strokeLinejoin="round" className="shrink-0">{strokes[name]}</svg>
 }
-const wrap = 'mx-auto w-full max-w-[1312px] px-6 sm:px-9 lg:px-12'
-const button = 'inline-flex min-h-12 items-center justify-center gap-3 rounded-lg px-5 py-2.5 text-center text-sm font-bold transition-[background-color,color,translate,box-shadow] duration-300 ease-refined motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 sm:px-6'
-const gold = `${button} bg-jade text-jade-ink hover:bg-jade-hover`
-const navy = `${button} bg-navy text-white hover:bg-jade-deep`
+export const wrap = 'mx-auto w-full max-w-[1312px] px-6 sm:px-9 lg:px-12'
+export const button = 'inline-flex min-h-12 items-center justify-center gap-3 rounded-lg px-5 py-2.5 text-center text-sm font-bold transition-[background-color,color,translate,box-shadow] duration-300 ease-refined motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 sm:px-6'
+export const gold = `${button} bg-jade text-jade-ink hover:bg-jade-hover`
+export const navy = `${button} bg-navy text-white hover:bg-jade-deep`
 const outline = `${button} border border-white/65 text-white hover:bg-white hover:text-navy`
-const h2 = 'font-display text-[33px] leading-[1.13] font-extrabold tracking-[-.045em] sm:text-[43px]'
+export const h2 = 'font-display text-[33px] leading-[1.13] font-extrabold tracking-[-.045em] sm:text-[43px]'
 const servicePath = (service: Service) => `/services/${service.id}-cleaning`
 const quotePath = (service?: Service) => service ? `/contact?service=${service.id}` : '/contact'
 const nav = [['/', 'Home'], ['/about', 'About Us'], ['/services', 'Services'], ['/contact', 'Contact Us']]
@@ -53,7 +54,7 @@ function Brand({ light = false }: { light?: boolean }) {
     <span className="flex flex-col font-display leading-none"><span className="text-[21px] font-extrabold tracking-[.055em]">RELIABLE</span><span className={`mt-1 text-[12px] font-extrabold tracking-[.35em] ${light ? 'text-jade-light' : 'text-navy'}`}>CLEANING</span></span>
   </Link>
 }
-function Header({ url: path }: { url: string }) {
+export function Header({ url: path }: { url: string }) {
   const [menu, setMenu] = useState(false)
   const [dropdown, setDropdown] = useState(false)
   const group = useRef<HTMLDivElement>(null)
@@ -69,7 +70,7 @@ function Header({ url: path }: { url: string }) {
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:p-3">Skip to content</a>
     <div className="bg-navy text-white"><div className={`${wrap} flex min-h-9 items-center justify-between gap-2 text-sm`}>
       <span className="inline-flex items-center gap-2"><span className="text-jade-light"><Icon name="pin" size={15} /></span>Cape Town, Western Cape</span>
-      <span className="hidden sm:inline">Residential <span className="px-1 text-jade-light">·</span> Commercial</span>
+      <span className="flex items-center gap-4"><span className="hidden sm:inline">Residential <span className="px-1 text-jade-light">·</span> Commercial</span><Link to="/login" className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-jade-light hover:text-white hover:underline"><Icon name="lock" size={14} />Staff login</Link></span>
     </div></div>
     <div className={`${wrap} flex min-h-[72px] items-center justify-between gap-4 lg:min-h-[82px]`}>
       <Brand />
@@ -91,7 +92,7 @@ function Header({ url: path }: { url: string }) {
         <Link to={href} onClick={() => setMenu(false)} aria-current={path === href ? 'page' : undefined} className="flex min-h-11 items-center border-b border-sage font-bold">{label}</Link>
         {href === '/services' && services.map((service) => <Link key={service.id} to={servicePath(service)} onClick={() => setMenu(false)} aria-current={path === servicePath(service) ? 'page' : undefined} className="flex min-h-11 items-center pl-4 text-sm text-muted">{service.title}</Link>)}
       </div>)}
-      <Link to="/contact" onClick={() => setMenu(false)} className={`${gold} my-3 w-full`}>Request a Free Quote <Icon name="arrow" size={18} /></Link></div>
+      <Link to="/login" onClick={() => setMenu(false)} className="flex min-h-11 items-center gap-2 border-b border-sage font-bold"><Icon name="lock" size={16} />Staff login</Link><Link to="/contact" onClick={() => setMenu(false)} className={`${gold} my-3 w-full`}>Request a Free Quote <Icon name="arrow" size={18} /></Link></div>
     </nav>
   </header>
 }
@@ -100,7 +101,7 @@ function Photo({ src, alt, className = '', eager = false }: { src: string; alt: 
   return failed ? <div className={`${className} grid place-items-center bg-jade-deep px-4 text-center text-sm text-white`} role="img" aria-label={alt}><span className="rounded bg-navy px-3 py-2">Photo unavailable</span></div>
     : <img decoding="async" width={src === 'high-rise' ? 1536 : 768} height={src === 'high-rise' ? 864 : 512} src={`/images/${src}.webp`} alt={alt} className={`${className} object-cover`} onError={() => setFailed(true)} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} />
 }
-function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
+export function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
   return <div className={`inline-flex max-w-full items-center gap-3 text-sm font-bold tracking-[.15em] uppercase ${light ? 'text-jade-light' : 'text-jade-deep'}`}><span aria-hidden="true" className="h-px w-6 shrink-0 bg-jade" />{children}</div>
 }
 function Hero() {
@@ -165,7 +166,7 @@ function HomePage() {
     <div className="reveal-on-view"><Eyebrow light>Beyond ground level</Eyebrow><h2 className={`${h2} mt-3 text-balance`}>High-rise window cleaning in Cape Town.</h2><p className="mt-4 max-w-lg leading-relaxed text-jade-mist">From office blocks to tall commercial buildings, we help keep glass façades clear and presentable. Tell us about your building so we can discuss your window cleaning needs.</p><Link to={servicePath(services[0])} className={`${outline} mt-6`}>Explore Window Cleaning <Icon name="arrow" size={18} /></Link></div>
   </div></section><QuoteBand /></>
 }
-function Intro({ label, title, description }: { label: string; title: string; description: string }) {
+export function Intro({ label, title, description }: { label: string; title: string; description: string }) {
   return <section className="bg-navy py-12 text-white sm:py-17"><div className={`${wrap} animate-arrive`}><Eyebrow light>{label}</Eyebrow><h1 className="mt-3 max-w-4xl font-display text-[clamp(2.4rem,6vw,4.35rem)] leading-[1.06] font-extrabold tracking-[-.048em]">{title}</h1><p className="mt-4 max-w-2xl text-base leading-relaxed text-jade-mist sm:text-lg">{description}</p></div></section>
 }
 const { registered, registration } = company
@@ -249,7 +250,7 @@ function ContactPage() {
       <aside className="rounded-lg bg-sage p-6"><h2 className="font-display text-2xl font-extrabold tracking-tight">Contact information</h2><dl className="mt-4 divide-y divide-jade-line">{contacts.map(([icon, label, value]) => <div key={label} className="flex items-start gap-3 py-3"><span className="mt-0.5 text-jade-deep"><Icon name={icon} size={19} /></span><div><dt className="text-sm font-bold">{label}</dt><dd className="mt-0.5 text-sm text-muted">{value}</dd></div></div>)}</dl></aside>
     </div></section></>
 }
-function Footer() {
+export function Footer() {
   const lists = [['Company', nav], ['Services', services.map((service) => [servicePath(service), service.title])]] as const
   return <footer className="bg-jade pt-11 pb-5 text-jade-ink"><div className={wrap}>
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1.5fr_.7fr_1fr_1.2fr]">
@@ -259,7 +260,7 @@ function Footer() {
     </div><div className="mt-7 flex flex-col gap-2 border-t border-jade-ink/40 pt-5 pr-13 text-sm text-jade-ink xl:flex-row xl:justify-between"><p>© {new Date().getFullYear()} Reliable Cleaning.</p><p>{registered} <span className="hidden sm:inline">·</span> <span className="block sm:inline">Reg. No. {registration}</span></p></div>
   </div></footer>
 }
-function WhatsApp() {
+export function WhatsApp() {
   const dialog = useRef<HTMLDialogElement>(null)
   return <><button type="button" aria-label="WhatsApp contact availability" title="WhatsApp contact availability" onClick={() => dialog.current?.showModal()} className="fixed right-4 bottom-4 z-30 grid size-13 place-items-center rounded-full border border-white/70 bg-jade text-jade-ink shadow-lg hover:bg-jade-hover sm:right-6 sm:bottom-6"><Icon name="whatsapp" size={25} /></button>
     <dialog ref={dialog} aria-labelledby="whatsapp-title" onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close() }} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-lg bg-white text-navy shadow-2xl backdrop:bg-navy/65">

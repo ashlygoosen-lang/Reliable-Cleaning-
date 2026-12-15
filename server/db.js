@@ -36,6 +36,22 @@ CREATE TABLE IF NOT EXISTS quotations (
 CREATE INDEX IF NOT EXISTS quotations_customer ON quotations(customer_id);
 `)
 
+// Lightweight migrations for databases created by earlier versions
+const columns = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+const addColumn = (table, name, ddl) => { if (!columns(table).includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`) }
+addColumn('staff', 'role', "TEXT NOT NULL DEFAULT 'staff'")
+addColumn('staff', 'active', 'INTEGER NOT NULL DEFAULT 1')
+addColumn('quotations', 'public_token', 'TEXT')
+addColumn('quotations', 'viewed_at', 'TEXT')
+addColumn('quotations', 'responded_at', 'TEXT')
+addColumn('quotations', 'response_name', 'TEXT')
+addColumn('quotations', 'response_note', 'TEXT')
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS quotations_token ON quotations(public_token)')
+for (const { id } of db.prepare('SELECT id FROM quotations WHERE public_token IS NULL').all()) {
+  db.prepare('UPDATE quotations SET public_token = ? WHERE id = ?').run(newToken(), id)
+}
+
+export function newToken() { return randomBytes(24).toString('base64url') }
 export const reference = (prefix) => `${prefix}-${randomUUID().slice(0, 8).toUpperCase()}`
 
 export function hashPassword(password) {
@@ -50,7 +66,12 @@ export function verifyPassword(password, stored) {
   return known.length === test.length && timingSafeEqual(known, test)
 }
 
-/** Seed or refresh the staff account from ADMIN_EMAIL / ADMIN_PASSWORD. */
+/**
+ * Bootstrap the owner account from ADMIN_EMAIL / ADMIN_PASSWORD.
+ * Creates it if missing and always keeps it as an active owner. The password from the
+ * environment is only applied on first creation, or when ADMIN_PASSWORD_RESET=true,
+ * so a password changed in the workspace is not overwritten on every restart.
+ */
 export function ensureAdmin() {
   const email = process.env.ADMIN_EMAIL?.trim()
   const password = process.env.ADMIN_PASSWORD
@@ -59,14 +80,17 @@ export function ensureAdmin() {
     if (!count) console.warn('[auth] No staff account yet. Set ADMIN_EMAIL and ADMIN_PASSWORD to create one.')
     return
   }
-  if (password.length < 10) { console.warn('[auth] ADMIN_PASSWORD must be at least 10 characters; staff account not updated.'); return }
-  const existing = db.prepare('SELECT id, password_hash FROM staff WHERE email = ?').get(email)
+  if (password.length < 10) { console.warn('[auth] ADMIN_PASSWORD must be at least 10 characters; owner account not changed.'); return }
+  const existing = db.prepare('SELECT id FROM staff WHERE email = ?').get(email)
   if (!existing) {
-    db.prepare('INSERT INTO staff (email, name, password_hash) VALUES (?, ?, ?)').run(email, process.env.ADMIN_NAME || 'Staff', hashPassword(password))
-    console.log(`[auth] Staff account created for ${email}`)
-  } else if (!verifyPassword(password, existing.password_hash)) {
+    db.prepare("INSERT INTO staff (email, name, password_hash, role) VALUES (?, ?, ?, 'owner')").run(email, process.env.ADMIN_NAME || 'Owner', hashPassword(password))
+    console.log(`[auth] Owner account created for ${email}`)
+    return
+  }
+  db.prepare("UPDATE staff SET role = 'owner', active = 1 WHERE id = ?").run(existing.id)
+  if (process.env.ADMIN_PASSWORD_RESET === 'true') {
     db.prepare('UPDATE staff SET password_hash = ? WHERE id = ?').run(hashPassword(password), existing.id)
-    console.log(`[auth] Staff password updated for ${email}`)
+    console.log(`[auth] Owner password reset from ADMIN_PASSWORD for ${email}. Remove ADMIN_PASSWORD_RESET now.`)
   }
 }
 
@@ -83,9 +107,11 @@ export const customerOut = (r) => r && ({
   properties: JSON.parse(r.properties || '[]'), notes: r.notes || '', sourceEnquiry: r.source_enquiry,
   createdAt: r.created_at, updatedAt: r.updated_at, quoteCount: r.quote_count ?? undefined,
 })
+export const staffOut = (r) => r && ({ id: r.id, email: r.email, name: r.name, role: r.role, active: !!r.active, createdAt: r.created_at })
 export const quoteOut = (r) => r && ({
   id: r.id, reference: r.reference, customerId: r.customer_id, customerName: r.customer_name, customerCompany: r.customer_company || '',
   customerEmail: r.customer_email, status: r.status, expiresAt: r.expires_at, lines: JSON.parse(r.lines), discountBps: r.discount_bps,
   vatBps: r.vat_bps, subtotal: r.subtotal, discountCents: r.discount_cents, vatCents: r.vat_cents, totalCents: r.total_cents,
-  terms: r.terms || '', createdAt: r.created_at, updatedAt: r.updated_at,
+  terms: r.terms || '', createdAt: r.created_at, updatedAt: r.updated_at, publicToken: r.public_token,
+  viewedAt: r.viewed_at || '', respondedAt: r.responded_at || '', responseName: r.response_name || '', responseNote: r.response_note || '',
 })

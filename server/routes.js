@@ -1,8 +1,8 @@
 import { Router } from 'express'
-import { db, reference, verifyPassword, enquiryOut, customerOut, quoteOut } from './db.js'
-import { clearSession, currentStaff, issueSession, rateLimit, requireStaff } from './security.js'
+import { db, reference, newToken, hashPassword, verifyPassword, enquiryOut, customerOut, quoteOut, staffOut } from './db.js'
+import { clearSession, currentStaff, issueSession, rateLimit, requireOwner, requireStaff } from './security.js'
 import * as validate from './validate.js'
-import { quoteTotals, serviceLabel, money } from '../shared/business.js'
+import { quoteTotals, serviceLabel, money, todayInCapeTown } from '../shared/business.js'
 import { notifyNewEnquiry } from './notify.js'
 
 export const api = Router()
@@ -25,14 +25,51 @@ api.post('/enquiries',
     res.status(201).json({ ok: true, reference: `ENQ-${String(lastInsertRowid).padStart(5, '0')}`, message: 'Your enquiry was received. The Reliable Cleaning team will review it and get back to you.' })
   })
 
+
+/* ---------------- Public quotation link (for the client) ---------------- */
+const publicQuote = (row) => {
+  const q = quoteOut(row)
+  const expired = !['accepted', 'rejected'].includes(q.status) && q.expiresAt < todayInCapeTown()
+  return { reference: q.reference, status: expired ? 'expired' : q.status, expiresAt: q.expiresAt, createdAt: q.createdAt, customerName: q.customerName,
+    customerCompany: q.customerCompany, lines: q.lines, discountBps: q.discountBps, vatBps: q.vatBps, subtotal: q.subtotal, discountCents: q.discountCents,
+    vatCents: q.vatCents, totalCents: q.totalCents, terms: q.terms, respondedAt: q.respondedAt, responseName: q.responseName }
+}
+const byToken = (token) => typeof token === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(token)
+  ? db.prepare(`SELECT q.*, c.full_name AS customer_name, c.company AS customer_company, c.email AS customer_email FROM quotations q JOIN customers c ON c.id = q.customer_id WHERE q.public_token = ?`).get(token)
+  : null
+const quoteLimiter = rateLimit({ windowMs: 10 * 60_000, max: 60, message: 'Too many requests. Please try again shortly.' })
+api.get('/quotes/:token', quoteLimiter, (req, res) => {
+  const row = byToken(req.params.token)
+  if (!row || row.status === 'draft') return fail(res, 404, 'This quotation link is not valid. Please contact Reliable Cleaning.')
+  if (row.status === 'sent') {
+    db.prepare(`UPDATE quotations SET status = 'viewed', viewed_at = ?, updated_at = ? WHERE id = ?`).run(now(), now(), row.id)
+    row.status = 'viewed'
+  }
+  res.json({ ok: true, quotation: publicQuote(row) })
+})
+api.post('/quotes/:token/respond', quoteLimiter, (req, res) => {
+  const row = byToken(req.params.token)
+  if (!row || row.status === 'draft') return fail(res, 404, 'This quotation link is not valid.')
+  const current = publicQuote(row)
+  if (!['sent', 'viewed'].includes(current.status)) return fail(res, 409, current.status === 'expired' ? 'This quotation has expired. Please ask us for an updated quote.' : 'This quotation has already been answered.')
+  const decision = req.body?.decision
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 1000) : ''
+  if (!['accept', 'decline'].includes(decision)) return fail(res, 400, 'Choose accept or decline.')
+  if (!name || name.length > 120) return fail(res, 400, 'Enter your full name.', { name: 'Enter your full name.' })
+  db.prepare(`UPDATE quotations SET status = ?, responded_at = ?, response_name = ?, response_note = ?, updated_at = ? WHERE id = ?`)
+    .run(decision === 'accept' ? 'accepted' : 'rejected', now(), name, note, now(), row.id)
+  res.json({ ok: true, quotation: publicQuote(byToken(req.params.token)) })
+})
+
 /* ---------------- Auth ---------------- */
 api.post('/auth/login', rateLimit({ windowMs: 15 * 60_000, max: 10, message: 'Too many sign-in attempts. Try again in 15 minutes.' }), (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim() : ''
   const password = typeof req.body?.password === 'string' ? req.body.password : ''
   const staff = email && db.prepare('SELECT * FROM staff WHERE email = ?').get(email)
-  if (!staff || !verifyPassword(password, staff.password_hash)) return fail(res, 401, 'Email or password is incorrect.')
-  issueSession(res, staff.id)
-  res.json({ ok: true, staff: { id: staff.id, email: staff.email, name: staff.name } })
+  if (!staff || !staff.active || !verifyPassword(password, staff.password_hash)) return fail(res, 401, 'Email or password is incorrect.')
+  issueSession(res, staff)
+  res.json({ ok: true, staff: { id: staff.id, email: staff.email, name: staff.name, role: staff.role } })
 })
 api.post('/auth/logout', (_req, res) => { clearSession(res); res.json({ ok: true }) })
 api.get('/auth/me', (req, res) => res.json({ ok: true, staff: currentStaff(req) }))
@@ -107,6 +144,47 @@ staff.post('/enquiries/:id/convert', (req, res) => {
   res.status(201).json({ ok: true, message: 'Customer created.', customer: customerOut(customer) })
 })
 
+
+/* Own account + team */
+staff.post('/account/password', (req, res) => {
+  const current = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : ''
+  const next = typeof req.body?.newPassword === 'string' ? req.body.newPassword : ''
+  const row = db.prepare('SELECT * FROM staff WHERE id = ?').get(req.staff.id)
+  if (!verifyPassword(current, row.password_hash)) return fail(res, 400, 'Your current password is incorrect.', { currentPassword: 'Incorrect password.' })
+  if (next.length < 10 || next.length > 200) return fail(res, 400, 'Use at least 10 characters.', { newPassword: 'Use at least 10 characters.' })
+  db.prepare('UPDATE staff SET password_hash = ? WHERE id = ?').run(hashPassword(next), row.id)
+  issueSession(res, db.prepare('SELECT * FROM staff WHERE id = ?').get(row.id))
+  res.json({ ok: true, message: 'Password changed. Other devices have been signed out.' })
+})
+staff.get('/team', (_req, res) => res.json({ ok: true, team: db.prepare('SELECT * FROM staff ORDER BY role DESC, name').all().map(staffOut) }))
+staff.post('/team', requireOwner, (req, res) => {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''
+  const password = typeof req.body?.password === 'string' ? req.body.password : ''
+  const role = req.body?.role === 'owner' ? 'owner' : 'staff'
+  const errors = {}
+  if (!name || name.length > 120) errors.name = 'Enter a name.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email.'
+  if (password.length < 10) errors.password = 'Use at least 10 characters.'
+  if (Object.keys(errors).length) return fail(res, 400, 'Check the highlighted fields.', errors)
+  if (db.prepare('SELECT id FROM staff WHERE email = ?').get(email)) return fail(res, 409, 'A team member with that email already exists.', { email: 'Already in use.' })
+  const { lastInsertRowid } = db.prepare('INSERT INTO staff (email, name, password_hash, role) VALUES (?, ?, ?, ?)').run(email, name, hashPassword(password), role)
+  res.status(201).json({ ok: true, member: staffOut(db.prepare('SELECT * FROM staff WHERE id = ?').get(lastInsertRowid)) })
+})
+staff.patch('/team/:id', requireOwner, (req, res) => {
+  const id = Number(req.params.id)
+  const row = db.prepare('SELECT * FROM staff WHERE id = ?').get(id)
+  if (!row) return fail(res, 404, 'Team member not found.')
+  if (id === req.staff.id && (req.body?.active === false || req.body?.role === 'staff')) return fail(res, 400, 'You cannot remove your own owner access.')
+  if (typeof req.body?.active === 'boolean') db.prepare('UPDATE staff SET active = ? WHERE id = ?').run(req.body.active ? 1 : 0, id)
+  if (['owner', 'staff'].includes(req.body?.role)) db.prepare('UPDATE staff SET role = ? WHERE id = ?').run(req.body.role, id)
+  if (typeof req.body?.password === 'string') {
+    if (req.body.password.length < 10) return fail(res, 400, 'Use at least 10 characters.', { password: 'Use at least 10 characters.' })
+    db.prepare('UPDATE staff SET password_hash = ? WHERE id = ?').run(hashPassword(req.body.password), id)
+  }
+  res.json({ ok: true, member: staffOut(db.prepare('SELECT * FROM staff WHERE id = ?').get(id)) })
+})
+
 /* Customers */
 staff.get('/customers', (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : ''
@@ -153,8 +231,8 @@ staff.post('/quotations', (req, res) => {
   const d = validate.quotation(req.body ?? {})
   if (!db.prepare('SELECT id FROM customers WHERE id = ?').get(d.customerId)) return fail(res, 400, 'Choose an existing customer.', { customerId: 'Choose an existing customer.' })
   const t = quoteTotals(d.lines, d.discountBps, d.vatBps)
-  const { lastInsertRowid } = db.prepare(`INSERT INTO quotations (reference, customer_id, status, expires_at, lines, discount_bps, vat_bps, subtotal, discount_cents, vat_cents, total_cents, terms)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(reference('QUO'), d.customerId, d.status, d.expiresAt, JSON.stringify(d.lines), d.discountBps, d.vatBps, t.subtotal, t.discountCents, t.vatCents, t.totalCents, d.terms)
+  const { lastInsertRowid } = db.prepare(`INSERT INTO quotations (reference, public_token, customer_id, status, expires_at, lines, discount_bps, vat_bps, subtotal, discount_cents, vat_cents, total_cents, terms)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(reference('QUO'), newToken(), d.customerId, d.status, d.expiresAt, JSON.stringify(d.lines), d.discountBps, d.vatBps, t.subtotal, t.discountCents, t.vatCents, t.totalCents, d.terms)
   res.status(201).json({ ok: true, message: `Quotation saved · ${money(t.totalCents)}`, quotation: quoteOut(db.prepare(`${quoteSelect} WHERE q.id = ?`).get(lastInsertRowid)) })
 })
 staff.patch('/quotations/:id', (req, res) => {

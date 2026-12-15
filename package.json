@@ -8,7 +8,7 @@
     "dev": "concurrently -n api,web -c green,cyan \"node --watch --no-warnings server/index.js\" \"vite\"",
     "build": "node scripts/check-images.js && vite build",
     "start": "NODE_ENV=production node --no-warnings server/index.js",
-    "test:api": "node --no-warnings --test server/test/"
+    "test:api": "node --no-warnings --test server/test/api.test.js"
   },
   "engines": {
     "node": ">=22.13"

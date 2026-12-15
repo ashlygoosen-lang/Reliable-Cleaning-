@@ -13,8 +13,12 @@ const pages = new Map([
 export function pageMeta(path) {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path
   if (pages.has(clean)) return { status: 200, ...pages.get(clean) }
+  if (clean === '/login') return { status: 200, noindex: true, title: `Staff Login | ${site}`, description: 'Staff sign-in' }
+  if (clean.startsWith('/quote/')) return { status: 200, noindex: true, title: `Your Quotation | ${site}`, description: 'Your Reliable Cleaning quotation' }
   if (clean === '/workspace' || clean.startsWith('/workspace/')) {
     return { status: 200, noindex: true, title: clean === '/workspace/demo' ? `Dashboard Demo | ${site}` : `Business Workspace | ${site}`, description: 'Staff workspace' }
   }
   return { status: 404, noindex: true, title: `Page not found | ${site}`, description: fallback }
 }
+
+export const publicPaths = [...pages.keys()]

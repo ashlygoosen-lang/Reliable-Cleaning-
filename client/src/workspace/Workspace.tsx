@@ -1,15 +1,16 @@
-import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { company, customerCategories, enquiryStatuses, money, quoteStatuses, quoteTotals, serviceLabel, serviceOptions } from '@shared/business.js'
 import { request, type FieldErrors } from '../lib/api'
 
 /* ---------- Types ---------- */
-type Staff = { id: number; email: string; name: string }
+type Staff = { id: number; email: string; name: string; role: string }
+type Member = Staff & { active: boolean; createdAt: string }
 type Enquiry = { id: number; fullName: string; company: string; email: string; phone: string; service: string; location: string; preferredDate: string; frequency: string; requirements: string; status: string; internalNotes: string; createdAt: string; customerId: number | null }
 type Customer = { id: number; reference: string; fullName: string; company: string; email: string; phone: string; category: string; companyRegistration: string; billingAddress: string; properties: { address: string }[]; notes: string; createdAt: string; quoteCount?: number }
 type Line = { service: string; description: string; quantity: number; unitPriceCents: number }
-type Quotation = { id: number; reference: string; customerId: number; customerName: string; customerCompany: string; customerEmail: string; status: string; expiresAt: string; lines: Line[]; discountBps: number; vatBps: number; subtotal: number; discountCents: number; vatCents: number; totalCents: number; terms: string; createdAt: string }
+type Quotation = { id: number; reference: string; customerId: number; customerName: string; customerCompany: string; customerEmail: string; status: string; expiresAt: string; lines: Line[]; discountBps: number; vatBps: number; subtotal: number; discountCents: number; vatCents: number; totalCents: number; terms: string; createdAt: string; publicToken: string; viewedAt: string; respondedAt: string; responseName: string; responseNote: string }
 type Stats = { newEnquiries: number; totalEnquiries: number; customers: number; quotations: number; openQuoteValue: number; acceptedValue: number; pipeline: { status: string; n: number; value: number }[]; byService: { service: string; n: number }[] }
 
 /* ---------- Shared styles (from the design) ---------- */
@@ -28,6 +29,7 @@ const icons = {
   enquiries: 'M4 4h16l2 9v7H2v-7l2-9Zm-2 9h6l2 3h4l2-3h6',
   customers: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-4-12a4 4 0 0 1 0 8M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   quotations: 'M6 2h8l5 5v15H6zM14 2v6h5M9 12h7m-7 4h7',
+  team: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M19 8v6m3-3h-6',
 }
 function Glyph({ path }: { path: string }) {
   return <svg aria-hidden="true" className="size-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>
@@ -64,39 +66,6 @@ function useData<T>(path: string | null) {
     return () => { live = false }
   }, [path, tick])
   return { data, error, reload: useCallback(() => setTick((t) => t + 1), []) }
-}
-
-/* ---------- Sign in ---------- */
-function SignIn({ onSignedIn }: { onSignedIn: (s: Staff) => void }) {
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setBusy(true); setMessage('')
-    const form = new FormData(e.currentTarget)
-    try {
-      const r = await request<{ staff: Staff }>('/auth/login', { body: { email: form.get('email'), password: form.get('password') } })
-      if (r.ok) onSignedIn(r.staff); else setMessage(r.message)
-    } catch { setMessage('Could not reach the server.') } finally { setBusy(false) }
-  }
-  return <div className="min-h-screen bg-paper text-navy lg:grid lg:grid-cols-[234px_1fr]">
-    <aside className="flex flex-col gap-5 bg-navy p-5 text-white lg:min-h-screen lg:p-6">
-      <Link to="/" className="inline-flex min-h-11 w-fit items-center gap-3"><span className="grid size-10 place-items-center rounded-lg bg-jade text-sm font-extrabold text-navy">RC</span><span className="font-display text-sm font-extrabold tracking-wide">RELIABLE CLEANING</span></Link>
-      <Link to="/" className="mt-auto flex min-h-11 items-center px-3 text-sm font-semibold text-jade-light">← Public website</Link>
-    </aside>
-    <main className="mx-auto w-full max-w-[1450px] px-5 py-8 lg:px-9">
-      <p className="text-sm font-bold tracking-widest text-jade-deep uppercase">Cape Town · Sales &amp; CRM</p><h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight">Business overview</h1><p className="mt-2 text-muted">Manage website enquiries, customer accounts and quotations.</p>
-      <section className="mt-8 max-w-2xl rounded-xl border border-jade-line bg-white p-7">
-        <h2 className="font-display text-xl font-extrabold">Staff sign-in required</h2><p className="mt-2 mb-5 text-muted">Sign in to manage live records, or try the dashboard with sample data and no sign-in.</p>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-bold">Email<input name="email" type="email" required autoComplete="username" className={field} /></label>
-          <label className="text-sm font-bold">Password<input name="password" type="password" required autoComplete="current-password" className={field} /></label>
-          {message && <p role="alert" className="text-sm font-semibold text-red-800 sm:col-span-2">{message}</p>}
-          <div className="flex flex-wrap gap-3 sm:col-span-2"><button disabled={busy} className="jade-action">{busy ? 'Signing in…' : 'Sign in'}</button><Link className="jade-outline" to="/workspace/demo">Try dashboard demo</Link></div>
-        </form>
-      </section>
-    </main>
-  </div>
 }
 
 /* ---------- Quotation editor ---------- */
@@ -308,7 +277,8 @@ function QuoteDocument({ ctx, customers }: { ctx: Ctx; customers: Customer[] }) 
   if (error) return <p className="text-sm font-semibold text-red-800">{error}</p>
   if (!q) return <p className="text-sm text-muted">Loading quotation…</p>
   return <>
-    <div className="mb-4 flex flex-wrap gap-3 print:hidden"><Link to="/workspace/quotations" className="jade-outline">← All quotations</Link><button className="jade-outline" onClick={() => setEditing(true)}>Edit quotation</button><button className="jade-action" onClick={() => window.print()}>Print / save as PDF</button></div>
+    <div className="mb-4 flex flex-wrap gap-3 print:hidden"><Link to="/workspace/quotations" className="jade-outline">← All quotations</Link>{!['accepted', 'rejected'].includes(q.status) && <button className="jade-outline" onClick={() => setEditing(true)}>Edit quotation</button>}<button className="jade-outline" onClick={() => window.print()}>Print / save as PDF</button></div>
+    <ClientPanel q={q} onChange={(m) => { ctx.flash(m); reload() }} />
     <article className="mx-auto max-w-3xl rounded-2xl border border-jade-line bg-white p-6 sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0">
       <header className="flex flex-wrap items-start justify-between gap-6 border-b border-jade-line pb-6">
         <div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-xl bg-navy font-display text-sm font-extrabold text-jade-light">RC</span><div className="font-display leading-tight"><p className="text-lg font-extrabold tracking-[.05em]">RELIABLE CLEANING</p><p className="text-xs font-bold tracking-wide text-jade-deep uppercase">Your space, our responsibility.</p></div></div>
@@ -326,6 +296,85 @@ function QuoteDocument({ ctx, customers }: { ctx: Ctx; customers: Customer[] }) 
   </>
 }
 
+
+/* ---------- Client link panel ---------- */
+function ClientPanel({ q, onChange }: { q: Quotation; onChange: (message: string) => void }) {
+  const link = `${window.location.origin}/quote/${q.publicToken}`
+  const [copied, setCopied] = useState(false)
+  async function markSent() {
+    if (q.status !== 'draft') return true
+    const r = await request(`/staff/quotations/${q.id}`, { method: 'PATCH', body: { status: 'sent' } })
+    if (!r.ok) { onChange(r.message); return false }
+    return true
+  }
+  async function copy() {
+    if (!(await markSent())) return
+    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { window.prompt('Copy this link:', link) }
+    onChange(q.status === 'draft' ? 'Marked as sent. Client link copied.' : 'Client link copied.')
+  }
+  async function email() {
+    if (!(await markSent())) return
+    const body = `Dear ${q.customerName},\n\nThank you for your enquiry. Please find your Reliable Cleaning quotation ${q.reference} (${money(q.totalCents)}) here:\n${link}\n\nYou can review, accept or decline it online. The quotation is valid until ${date(q.expiresAt)}.\n\nKind regards,\nReliable Cleaning`
+    window.location.href = `mailto:${q.customerEmail}?subject=${encodeURIComponent(`Your quotation ${q.reference} – Reliable Cleaning`)}&body=${encodeURIComponent(body)}`
+    if (q.status === 'draft') onChange('Marked as sent. Your email app has opened with the client link.')
+  }
+  const answered = ['accepted', 'rejected'].includes(q.status)
+  return <section className={`${panel} mx-auto mb-5 max-w-3xl p-5 print:hidden`}>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-display text-lg font-extrabold">Client link</h2>
+      <p className="mt-1 text-sm text-muted">{q.status === 'draft' ? 'Draft: send the link to let the client view, accept or decline online.' : answered ? `${q.status === 'accepted' ? 'Accepted' : 'Declined'} by ${q.responseName} on ${date(q.respondedAt)}.` : q.viewedAt ? `Opened by the client on ${date(q.viewedAt)}. Awaiting a response.` : 'Sent. Waiting for the client to open it.'}</p>
+      {q.responseNote && <p className="mt-2 rounded-lg bg-paper p-3 text-sm"><strong>Client note:</strong> {q.responseNote}</p>}</div><Badge status={q.status} /></div>
+    <div className="mt-4 flex flex-wrap gap-2"><input readOnly value={link} aria-label="Client quotation link" onFocus={(e) => e.currentTarget.select()} className={`${field} mt-0 min-w-0 flex-1 bg-paper text-xs`} />
+      <button className="jade-outline" onClick={copy}>{copied ? 'Copied ✓' : 'Copy link'}</button><button className="jade-action" onClick={email}>Email to client</button><a className="jade-outline" href={link} target="_blank" rel="noreferrer">Preview</a></div>
+  </section>
+}
+
+/* ---------- Team & account ---------- */
+function Team({ ctx, me }: { ctx: Ctx; me: Staff }) {
+  const { data, reload } = useData<{ team: Member[] }>(`/staff/team?v=${ctx.version}`)
+  const [adding, setAdding] = useState(false)
+  const [resetFor, setResetFor] = useState<Member | null>(null)
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const owner = me.role === 'owner'
+  async function changePassword(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); const form = e.currentTarget; const f = new FormData(form)
+    if (f.get('newPassword') !== f.get('confirm')) { setErrors({ confirm: 'Passwords do not match.' }); return }
+    const r = await request<{ message: string }>('/staff/account/password', { body: { currentPassword: f.get('currentPassword'), newPassword: f.get('newPassword') } })
+    if (r.ok) { form.reset(); setErrors({}); ctx.flash(r.message) } else setErrors(r.errors ?? { form: r.message })
+  }
+  async function add(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); const f = new FormData(e.currentTarget)
+    const r = await request('/staff/team', { body: Object.fromEntries(f) })
+    if (r.ok) { setAdding(false); setErrors({}); ctx.flash(`${f.get('name')} can now sign in.`); reload() } else setErrors({ form: r.message, ...(r.errors ?? {}) })
+  }
+  async function update(m: Member, body: object, message: string) {
+    const r = await request(`/staff/team/${m.id}`, { method: 'PATCH', body })
+    ctx.flash(r.ok ? message : r.message); if (r.ok) { setResetFor(null); reload() }
+  }
+  return <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+    <section className={`${panel} overflow-hidden`}><div className="flex flex-wrap items-center justify-between gap-3 p-5"><div><h2 className="font-display text-xl font-extrabold">Team members</h2><p className="mt-1 text-sm text-muted">Everyone who can sign in to the workspace</p></div>{owner && <button className="jade-action" onClick={() => { setErrors({}); setAdding(true) }}>+ Add team member</button>}</div>
+      <Table columns={['Name', 'Role', 'Status', '']}>{data?.team.map((m) => <tr key={m.id}><td className={cell}><strong>{m.name}</strong>{m.id === me.id && <span className="ml-2 text-xs font-bold text-jade-deep">(you)</span>}<p className="mt-1 break-all text-muted">{m.email}</p></td>
+        <td className={`${cell} capitalize`}>{m.role}</td><td className={cell}><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${m.active ? 'bg-sage text-jade-deep' : 'bg-zinc-100 text-zinc-600'}`}>{m.active ? 'Active' : 'Disabled'}</span></td>
+        <td className={cell}>{owner && m.id !== me.id && <div className="flex flex-wrap gap-2"><button className="jade-outline" onClick={() => { setErrors({}); setResetFor(m) }}>Reset password</button><button className="jade-outline" onClick={() => update(m, { active: !m.active }, m.active ? `${m.name} can no longer sign in.` : `${m.name} can sign in again.`)}>{m.active ? 'Disable' : 'Enable'}</button></div>}</td></tr>)}</Table></section>
+    <section className={`${panel} p-5`}><h2 className="font-display text-xl font-extrabold">Change your password</h2><p className="mt-1 text-sm text-muted">Signed in as {me.email}</p>
+      <form onSubmit={changePassword} className="mt-4 grid gap-3">
+        <label className="text-sm font-bold">Current password<input name="currentPassword" type="password" required autoComplete="current-password" className={field} /><Err errors={errors} name="currentPassword" /></label>
+        <label className="text-sm font-bold">New password <span className="font-normal text-muted">(10+ characters)</span><input name="newPassword" type="password" required minLength={10} autoComplete="new-password" className={field} /><Err errors={errors} name="newPassword" /></label>
+        <label className="text-sm font-bold">Confirm new password<input name="confirm" type="password" required minLength={10} autoComplete="new-password" className={field} /><Err errors={errors} name="confirm" /></label>
+        {errors.form && !adding && !resetFor && <p role="alert" className="text-sm font-semibold text-red-800">{errors.form}</p>}
+        <button className="jade-action w-fit">Update password</button></form></section>
+    <Modal open={adding} onClose={() => setAdding(false)} title="Add a team member">
+      <form onSubmit={add} className="grid gap-3"><label className="text-sm font-bold">Full name<input name="name" required className={field} /><Err errors={errors} name="name" /></label>
+        <label className="text-sm font-bold">Email<input name="email" type="email" required className={field} /><Err errors={errors} name="email" /></label>
+        <label className="text-sm font-bold">Temporary password <span className="font-normal text-muted">(10+ characters, share it privately)</span><input name="password" type="text" required minLength={10} autoComplete="off" className={field} /><Err errors={errors} name="password" /></label>
+        <label className="text-sm font-bold">Role<select name="role" className={field}><option value="staff">Staff: enquiries, customers, quotations</option><option value="owner">Owner: also manages the team</option></select></label>
+        {errors.form && <p role="alert" className="text-sm font-semibold text-red-800">{errors.form}</p>}<button className="jade-action">Add team member</button></form></Modal>
+    <Modal open={!!resetFor} onClose={() => setResetFor(null)} title={`Reset password · ${resetFor?.name ?? ''}`}>
+      <form onSubmit={(e) => { e.preventDefault(); const p = String(new FormData(e.currentTarget).get('password')); if (p.length < 10) { setErrors({ password: 'Use at least 10 characters.' }); return } update(resetFor!, { password: p }, `Password reset for ${resetFor!.name}. Share it with them privately.`) }} className="grid gap-3">
+        <label className="text-sm font-bold">New temporary password<input name="password" type="text" required minLength={10} autoComplete="off" className={field} /><Err errors={errors} name="password" /></label>
+        <p className="text-sm text-muted">They'll be signed out everywhere and can change it from this page after signing in.</p><button className="jade-action">Reset password</button></form></Modal>
+  </div>
+}
+
 /* ---------- Shell ---------- */
 export default function Workspace() {
   const [staff, setStaff] = useState<Staff | null | undefined>(undefined)
@@ -333,15 +382,16 @@ export default function Workspace() {
   const [version, setVersion] = useState(0)
   const [quoteFor, setQuoteFor] = useState<number | undefined | null>(null)
   const navigate = useNavigate()
+  const location = useLocation()
   useEffect(() => { request<{ staff: Staff | null }>('/auth/me').then((r) => setStaff(r.ok ? r.staff : null)).catch(() => setStaff(null)) }, [])
   useEffect(() => { const out = () => setStaff(null); window.addEventListener('rc:signed-out', out); return () => window.removeEventListener('rc:signed-out', out) }, [])
   useEffect(() => { if (!message) return; const t = setTimeout(() => setMessage(''), 5000); return () => clearTimeout(t) }, [message])
   const customers = useData<{ customers: Customer[] }>(staff ? `/staff/customers?v=${version}` : null)
   const ctx = useMemo<Ctx>(() => ({ flash: (m) => { setMessage(m); setVersion((v) => v + 1) }, draftQuote: (id) => setQuoteFor(id), version }), [version])
   if (staff === undefined) return <div className="grid min-h-screen place-items-center bg-paper text-sm font-semibold text-navy">Loading workspace…</div>
-  if (!staff) return <SignIn onSignedIn={setStaff} />
-  const nav = [['Overview', '/workspace', icons.overview], ['Enquiries', '/workspace/enquiries', icons.enquiries], ['Customers', '/workspace/customers', icons.customers], ['Quotations', '/workspace/quotations', icons.quotations]] as const
-  async function signOut() { await request('/auth/logout', { method: 'POST' }); setStaff(null); navigate('/workspace') }
+  if (!staff) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />
+  const nav = [['Overview', '/workspace', icons.overview], ['Enquiries', '/workspace/enquiries', icons.enquiries], ['Customers', '/workspace/customers', icons.customers], ['Quotations', '/workspace/quotations', icons.quotations], ['Team', '/workspace/team', icons.team]] as const
+  async function signOut() { await request('/auth/logout', { method: 'POST' }); navigate('/login', { replace: true }) }
   const heading = (title: string, sub: string, action?: ReactNode) => <div className="mb-6 flex flex-wrap items-end justify-between gap-4 print:hidden"><div><p className="text-sm font-bold tracking-[.14em] text-jade-deep uppercase">Cape Town · Sales &amp; CRM</p><h1 className="mt-1 font-display text-4xl font-extrabold tracking-tight">{title}</h1><p className="mt-2 text-muted">{sub}</p></div>{action}</div>
   return <div className="min-h-screen bg-paper text-navy lg:grid lg:grid-cols-[236px_minmax(0,1fr)] print:block print:bg-white">
     <aside className="flex flex-col gap-4 bg-navy px-5 py-5 text-white lg:sticky lg:top-0 lg:h-screen lg:gap-7 lg:py-7 print:hidden">
@@ -359,6 +409,7 @@ export default function Workspace() {
           <Route path="enquiries" element={<>{heading('Enquiries', 'Every quote request submitted on the website.')}<Enquiries ctx={ctx} /></>} />
           <Route path="customers" element={<>{heading('Customers', 'Customer accounts, properties and their quotations.')}<Customers ctx={ctx} /></>} />
           <Route path="quotations" element={<>{heading('Quotations', 'Draft, send and track quotations in ZAR.')}<Quotations ctx={ctx} /></>} />
+          <Route path="team" element={<>{heading('Team & account', staff.role === 'owner' ? 'Add team members, reset passwords and manage access.' : 'Change your password and see who is on the team.')}<Team ctx={ctx} me={staff} /></>} />
           <Route path="quotations/:id" element={<QuoteDocument ctx={ctx} customers={customers.data?.customers ?? []} />} />
           <Route path="*" element={<p className="text-muted">Page not found. <Link className="underline" to="/workspace">Back to overview</Link></p>} />
         </Routes>

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { ensureAdmin } from './db.js'
 import { api } from './routes.js'
 import { sameOrigin } from './security.js'
-import { pageMeta } from './seo.js'
+import { pageMeta, publicPaths } from './seo.js'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const dist = join(root, 'client', 'dist')
@@ -30,6 +30,10 @@ app.use(helmet({
 }))
 app.use(compression())
 app.use('/api', express.json({ limit: '64kb' }), sameOrigin, (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next() }, api)
+
+const origin = (req) => process.env.PUBLIC_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /workspace\nDisallow: /login\nDisallow: /quote/\nDisallow: /api/\nSitemap: ${origin(req)}/sitemap.xml\n`))
+app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${publicPaths.map((p) => `<url><loc>${origin(req)}${p}</loc><changefreq>monthly</changefreq><priority>${p === '/' ? '1.0' : '0.8'}</priority></url>`).join('')}</urlset>`))
 
 if (existsSync(dist)) {
   const template = readFileSync(join(dist, 'index.html'), 'utf8')

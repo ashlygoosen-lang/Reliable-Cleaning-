@@ -14,12 +14,20 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`, no native modules).
 
 ## Pages
 Public: `/`, `/about`, `/services`, `/services/{window|office|home|general}-cleaning`, `/contact`
-Staff: `/workspace` (sign in → overview, enquiries, customers, quotations, printable quote), `/workspace/demo` (sample data, no sign-in)
+Staff: `/login` (also linked as "Staff login" in the header), `/workspace` (overview, enquiries, customers, quotations, printable quotes, Team & account), `/workspace/demo` (sample data, no sign-in)
+Clients: `/quote/<link>`: the client views a sent quotation and accepts or declines it online (status updates in the workspace)
 
 ## API
 - `POST /api/enquiries` – public quote form (validated, rate-limited, spam honeypot, optional email alert)
 - `POST /api/auth/login|logout`, `GET /api/auth/me`
 - `/api/staff/*` (signed-in only): `stats`, `enquiries` (+ `.csv` export, PATCH status/notes, `POST :id/convert`), `customers`, `quotations` (totals always calculated on the server)
+
+## Staff accounts
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` create the **owner** on first start. Later password changes are made in Workspace → Team; the env password is not re-applied unless `ADMIN_PASSWORD_RESET=true` (use once, then remove).
+- The owner adds team members (staff or owner), resets their passwords and can disable access. Changing a password signs out other sessions.
+
+## Tests
+`npm run test:api` starts the server on a temporary database and checks enquiries, sign-in, the full quote flow, team permissions and cross-site protection.
 
 ## Deploy on Railway (one service)
 1. Push to GitHub, create a Railway service from the repo (uses `railway.json`).
