@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useMotion } from '../lib/motion'
+import { Team } from './Team'
 import { sendEnquiry, type FieldErrors } from '../lib/api'
 import { company } from '@shared/business.js'
 import { useEffect, useRef, useState } from 'react'
@@ -176,7 +177,7 @@ function AboutPage() {
     <section className="py-13 sm:py-17"><div className={`${wrap} grid items-center gap-8 md:grid-cols-2 lg:gap-16`}>
       <div data-reveal><Eyebrow>Who we are</Eyebrow><h2 className={`${h2} mt-3`}>Cleaning for the way you use your space.</h2><p className="mt-4 leading-relaxed text-muted">A family home, a busy office and a glass high-rise all need a different approach. We start by understanding your property, the areas that need attention and the schedule that works for you.</p><p className="mt-3 leading-relaxed text-muted">RELIABLE CLEANING is the trading name of {registered}, registration number {registration}.</p><Link to="/services" className={`${navy} mt-6`}>Explore Our Services <Icon name="arrow" size={18} /></Link></div>
       <div data-reveal="mask" style={{ '--i': 1 } as CSSProperties} className="overflow-hidden rounded-lg"><Photo src="office" alt={services[1].alt} className="aspect-[16/10] w-full" /></div>
-    </div></section><Benefits /><QuoteBand /></>
+    </div></section><Benefits /><Team /><QuoteBand /></>
 }
 function ServicePage({ service }: { service: Service }) {
   return <><section className="bg-navy text-white"><div className={`${wrap} grid items-center gap-7 py-10 sm:py-14 md:grid-cols-2 lg:gap-12`}>
